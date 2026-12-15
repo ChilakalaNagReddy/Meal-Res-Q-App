@@ -19,7 +19,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "4320
 
 import hashlib
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/v1/auth/login", auto_error=False)
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/v1/auth/login", auto_error=True)
 
 def get_password_hash(password: str) -> str:
 
@@ -40,48 +40,34 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
-from fastapi import Request
-
-def get_current_user(request: Request = None, token: str = Depends(oauth2_scheme), db: Any = Depends(get_db)):
+def get_current_user(token: str = Depends(oauth2_scheme), db: Any = Depends(get_db)):
     from app.models import User
 
-    email = None
-    role = None
-    if token:
-        try:
-            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-            email = payload.get("sub")
-            role = payload.get("role")
-        except Exception:
-            pass
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
-    if request:
-        header_email = request.headers.get("X-User-Email") or request.headers.get("x-user-email")
-        header_role = request.headers.get("X-User-Role") or request.headers.get("x-user-role")
-        if not email and header_email:
-            email = header_email
-        if not role and header_role:
-            role = header_role
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        email = payload.get("sub")
+        role = payload.get("role")
+    except Exception:
+        raise credentials_exception
 
-    if email:
-        clean_email = email.strip().lower()
-        if role:
-            user = db.query(User).filter(User.email == clean_email, User.role == role.strip().lower()).first()
-            if user:
-                return user
-        user = db.query(User).filter(User.email == clean_email).first()
+    if not email:
+        raise credentials_exception
+
+    clean_email = email.strip().lower()
+    if role:
+        user = db.query(User).filter(User.email == clean_email, User.role == role.strip().lower()).first()
         if user:
             return user
 
-    # Fallback to Kavya (donor ID 5) or first donor user
-    kavya = db.query(User).filter(User.email == "kavyakommi.be23@gmail.com").first()
-    if kavya:
-        return kavya
-
-    donor = db.query(User).filter(User.role == "donor").first()
-    if donor:
-        return donor
-
-    return db.query(User).first()
+    user = db.query(User).filter(User.email == clean_email).first()
+    if not user:
+        raise credentials_exception
+    return user
 
 

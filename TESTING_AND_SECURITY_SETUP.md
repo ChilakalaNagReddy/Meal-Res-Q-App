@@ -47,5 +47,7 @@ node tests/login-tests.js
 ```
 
 ## 3. GitHub Actions Workflows & Excel Artifacts
-- `.github/workflows/all-tests-suite.yml`: Runs all 4 test suites, publishes summary tables in the GitHub Actions Summary tab, and uploads individual Excel artifacts plus a single `all-test-excel-reports` archive containing all `.xlsx` reports.
-- `.github/workflows/security-review.yml`: Dedicated DevSecOps security review pipeline that fails only when Critical vulnerabilities are detected while always uploading report artifacts.
+- `.github/workflows/appium-tests.yml` (`appium tests`): Runs the 330-case Appium mobile E2E suite and uploads `appium-test-results`.
+- `.github/workflows/selenium-tests.yml` (`selenium tests`): Exports/serves the web frontend, runs the 330-case Selenium web E2E suite, and uploads `selenium-test-results`.
+- `.github/workflows/vulnerability-test-results.yml` (`vulnerability test results`): Runs Semgrep, Trivy, Gitleaks, live non-destructive DAST, and report generators, failing only on Critical findings while uploading `vulnerability-test-results`.
+- `.github/workflows/load-tests.yml` (`load tests`): Runs the 100-VU, 60-second baseline load test against FastAPI and uploads `load-test-results`.

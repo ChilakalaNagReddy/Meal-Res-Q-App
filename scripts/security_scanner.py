@@ -178,7 +178,7 @@ def discover_fastapi_endpoints(repo_root: Path) -> list[dict[str, str]]:
                             full_path = f"{router_prefix}{sub_path}" if router_prefix else sub_path
                             if not full_path:
                                 full_path = "/"
-                            auth_status = "Weak / Fallback (Depends(get_current_user))" if uses_auth else "No (Public)"
+                            auth_status = "JWT Required (Depends(get_current_user))" if uses_auth else "No (Public)"
                             expected_roles = _infer_roles_from_source(func_src, router_prefix)
                             if not uses_auth and router_prefix == "/api/v1/auth" and sub_path not in ("/me", "/profile"):
                                 expected_roles = "public"

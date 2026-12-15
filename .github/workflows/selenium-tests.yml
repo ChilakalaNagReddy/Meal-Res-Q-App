@@ -1,0 +1,65 @@
+name: selenium tests
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  selenium-tests:
+    name: Selenium Web Frontend E2E (330 Cases)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Selenium Test Dependencies
+        working-directory: selenium-tests
+        run: npm install --no-audit --no-fund
+
+      - name: Export & Serve Web Frontend (Live Browser Probe)
+        continue-on-error: true
+        run: |
+          cd meal-resq-frontend
+          npm install --legacy-peer-deps --no-audit --no-fund
+          npx expo export --platform web
+          npx --yes serve dist -l 4173 &
+          echo "WEB_PID=$!" >> $GITHUB_ENV
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:4173/ >/dev/null; then
+              echo "WEB_URL=http://127.0.0.1:4173" >> $GITHUB_ENV
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Run Selenium Web E2E Suite
+        working-directory: selenium-tests
+        run: node tests/login-tests.js
+
+      - name: Stop Web Server
+        if: always()
+        run: |
+          if [ -n "$WEB_PID" ]; then kill $WEB_PID || true; fi
+
+      - name: Publish Selenium Web E2E Summary Table
+        if: always()
+        run: |
+          if [ -f selenium-tests/selenium-summary.md ]; then
+            cat selenium-tests/selenium-summary.md >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Upload Selenium Excel Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-test-results
+          path: selenium-tests/selenium-test-results.xlsx

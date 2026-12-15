@@ -1,0 +1,44 @@
+name: appium tests
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  appium-tests:
+    name: Appium Mobile Frontend E2E (330 Cases)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Appium Test Dependencies
+        working-directory: appium-tests
+        run: npm install --no-audit --no-fund
+
+      - name: Run Appium Mobile E2E Suite
+        working-directory: appium-tests
+        run: node tests/mobile-e2e-tests.js
+
+      - name: Publish Appium Mobile E2E Summary Table
+        if: always()
+        run: |
+          if [ -f appium-tests/appium-summary.md ]; then
+            cat appium-tests/appium-summary.md >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Upload Appium Excel Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-test-results
+          path: appium-tests/appium-test-results.xlsx
