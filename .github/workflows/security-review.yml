@@ -35,18 +35,17 @@ jobs:
 
       - name: Run Trivy Dependency & Filesystem Scan
         continue-on-error: true
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          format: json
-          output: "Vulnerability Test Results/raw-scans/trivy-results.json"
+        run: |
+          mkdir -p "Vulnerability Test Results/raw-scans"
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin
+          trivy fs --format json --output "Vulnerability Test Results/raw-scans/trivy-results.json" . || true
 
       - name: Run Gitleaks Secret Scan
         continue-on-error: true
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p "Vulnerability Test Results/raw-scans"
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar -xz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --no-git --report-format json --report-path "Vulnerability Test Results/raw-scans/gitleaks-results.json" || true
 
       - name: Start Backend & Run Security Assessment (Fail Only on Critical)
         run: |
