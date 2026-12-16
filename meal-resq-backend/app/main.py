@@ -14,7 +14,7 @@ from sqlalchemy import text
 from app.database import engine, Base
 from app.routes import (
     auth_routes, donor_routes, ngo_routes, volunteer_routes,
-    needer_routes, admin_routes, notification_routes, chat_routes
+    needer_routes, admin_routes, chat_routes
 )
 
 # Initialize database tables
@@ -30,15 +30,12 @@ try:
             conn.execute(text("DROP INDEX IF EXISTS ix_users_email"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_users_email ON users (email)"))
         conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_role ON users (email, role)"))
-        for col_sql in [
-            "ALTER TABLE donation_chat_messages ADD COLUMN sender_profile_image TEXT DEFAULT ''",
-            "ALTER TABLE community_chat_messages ADD COLUMN sender_email VARCHAR(150) DEFAULT ''",
-            "ALTER TABLE community_chat_messages ADD COLUMN sender_profile_image TEXT DEFAULT ''",
+        for drop_sql in [
+            "DROP TABLE IF EXISTS notifications",
+            "DROP TABLE IF EXISTS chat_messages",
+            "DROP TABLE IF EXISTS food_requests",
         ]:
-            try:
-                conn.execute(text(col_sql))
-            except Exception:
-                pass
+            conn.execute(text(drop_sql))
 except Exception as e:
     print(f"Users index migration note: {e}")
 
@@ -64,7 +61,6 @@ app.include_router(ngo_routes.router)
 app.include_router(volunteer_routes.router)
 app.include_router(needer_routes.router)
 app.include_router(admin_routes.router)
-app.include_router(notification_routes.router)
 app.include_router(chat_routes.router)
 
 @app.get("/")

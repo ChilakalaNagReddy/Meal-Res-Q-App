@@ -107,9 +107,6 @@ class DonationOut(BaseModel):
         from_attributes = True
 
 
-class FoodRequestCreate(BaseModel):
-    donation_id: int
-
 class PickupOut(BaseModel):
     id: int
     donation_id: int
@@ -117,30 +114,6 @@ class PickupOut(BaseModel):
     claimed_at: datetime
     completed_at: Optional[datetime] = None
     donation: Optional[DonationOut] = None
-
-    class Config:
-        from_attributes = True
-
-class NotificationOut(BaseModel):
-    id: int
-    title: str
-    message: str
-    read: bool
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
-
-class ChatMessageCreate(BaseModel):
-    receiver_id: int
-    message: str
-
-class ChatMessageOut(BaseModel):
-    id: int
-    sender_id: int
-    receiver_id: int
-    message: str
-    timestamp: datetime
 
     class Config:
         from_attributes = True

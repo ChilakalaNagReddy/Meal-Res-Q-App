@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import Any, List
 from app.database import get_db
-from app.models import User, Donation, Notification
+from app.models import User, Donation
 from app.schemas import DonationCreate, DonationUpdate, DonationOut
 from app.auth import get_current_user
 
@@ -50,26 +50,6 @@ def create_donation(
     db.add(donation)
     db.commit()
     db.refresh(donation)
-
-    # Notify Donor of successful post
-    donor_notif = Notification(
-        user_id=effective_user.id,
-        title="✅ Donation Posted Successfully",
-        message=f"Your surplus food listing for '{donation.food_name}' ({donation.quantity}) was successfully posted and is now live for claim."
-    )
-    db.add(donor_notif)
-
-    # Notify NGOs, Volunteers, and Needers about new food listing
-    receivers = db.query(User).filter(User.role.in_(["ngo", "volunteer", "needer"])).all()
-    for user in receivers:
-        if user.id != effective_user.id:
-            notif = Notification(
-                user_id=user.id,
-                title=f"🍲 New Surplus Food: {donation.food_name}",
-                message=f"{effective_user.name} posted {donation.quantity} of {donation.food_name} at {donation.pickup_address}. Available now for claim!"
-            )
-            db.add(notif)
-    db.commit()
 
     donation_dict = DonationOut.model_validate(donation)
     donation_dict.donor_name = effective_user.name

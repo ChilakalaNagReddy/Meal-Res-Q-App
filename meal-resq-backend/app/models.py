@@ -29,7 +29,6 @@ class User(Base):
     donations = relationship("Donation", back_populates="donor")
     ngo_profile = relationship("NGO", back_populates="user", uselist=False)
     volunteer_profile = relationship("Volunteer", back_populates="user", uselist=False)
-    notifications = relationship("Notification", back_populates="user")
 
 class NGO(Base):
     __tablename__ = "ngos"
@@ -41,7 +40,6 @@ class NGO(Base):
     verified = Column(Boolean, default=True)
 
     user = relationship("User", back_populates="ngo_profile")
-    requests = relationship("FoodRequest", back_populates="ngo")
     pickups = relationship("Pickup", back_populates="ngo")
 
 class Volunteer(Base):
@@ -72,7 +70,6 @@ class Donation(Base):
 
     donor = relationship("User", back_populates="donations")
     pickups = relationship("Pickup", back_populates="donation")
-    requests = relationship("FoodRequest", back_populates="donation")
 
 class Pickup(Base):
     __tablename__ = "pickups"
@@ -89,40 +86,6 @@ class Pickup(Base):
     donation = relationship("Donation", back_populates="pickups")
     ngo = relationship("NGO", back_populates="pickups")
     volunteer = relationship("Volunteer", back_populates="pickups")
-
-class FoodRequest(Base):
-    __tablename__ = "food_requests"
-
-    id = Column(Integer, primary_key=True, index=True)
-    donation_id = Column(Integer, ForeignKey("donations.id"), nullable=False)
-    ngo_id = Column(Integer, ForeignKey("ngos.id"), nullable=True)
-    needer_id = Column(Integer, ForeignKey("users.id"), nullable=True)
-    status = Column(String(30), nullable=False, default="pending")  # pending, approved, rejected
-    requested_at = Column(DateTime, default=datetime.utcnow)
-
-    donation = relationship("Donation", back_populates="requests")
-    ngo = relationship("NGO", back_populates="requests")
-
-class Notification(Base):
-    __tablename__ = "notifications"
-
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    title = Column(String(100), nullable=False)
-    message = Column(Text, nullable=False)
-    read = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    user = relationship("User", back_populates="notifications")
-
-class ChatMessage(Base):
-    __tablename__ = "chat_messages"
-
-    id = Column(Integer, primary_key=True, index=True)
-    sender_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    receiver_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    message = Column(Text, nullable=False)
-    timestamp = Column(DateTime, default=datetime.utcnow)
 
 
 class DonationChatMessage(Base):

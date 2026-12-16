@@ -3,20 +3,20 @@
 | Metric | Value | Status |
 | :--- | :---: | :---: |
 | **Virtual Users** | **20** | 👥 |
-| **Total Requests** | **1404** | 📋 |
-| **Passed** | **1404** | ✅ |
+| **Total Requests** | **855** | 📋 |
+| **Passed** | **855** | ✅ |
 | **Failed** | **0** | - |
 | **Pass Rate** | **100.00%** | 🏆 |
-| **Duration** | **5.09s** | ⏱️ |
-| **Requests / Sec (RPS)** | **275.87 req/sec** | ⚡ |
-| **Avg / Min / Max Latency** | **21.3ms / 1.3ms / 151.1ms** | 📈 |
+| **Duration** | **5.16s** | ⏱️ |
+| **Requests / Sec (RPS)** | **165.71 req/sec** | ⚡ |
+| **Avg / Min / Max Latency** | **67.9ms / 4.5ms / 149.8ms** | 📈 |
 
 ### 📊 Results by Category
 
 | Category | Total | Passed | Failed |
 | :--- | :---: | :---: | :---: |
-| **Health Check** | **280** | **280** | **0** |
-| **NGO Available Donations** | **283** | **283** | **0** |
-| **NGO All Donations** | **281** | **281** | **0** |
-| **Needer Available Food** | **281** | **281** | **0** |
-| **Email Availability Check** | **279** | **279** | **0** |
+| **Health Check** | **173** | **173** | **0** |
+| **NGO Available Donations** | **174** | **174** | **0** |
+| **NGO All Donations** | **169** | **169** | **0** |
+| **Needer Available Food** | **168** | **168** | **0** |
+| **Email Availability Check** | **171** | **171** | **0** |

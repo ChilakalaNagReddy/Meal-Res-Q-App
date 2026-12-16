@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Any, List
 from datetime import datetime
 from app.database import get_db
-from app.models import User, Volunteer, Pickup, Donation, Notification
+from app.models import User, Volunteer, Pickup, Donation
 from app.schemas import PickupOut
 from app.auth import get_current_user
 
@@ -46,14 +46,6 @@ def update_pickup_status(
 
     if status_str in ["completed", "delivered"]:
         pickup.completed_at = datetime.utcnow()
-        # Send delivery notification to donor
-        if donation and donation.donor_id:
-            notif = Notification(
-                user_id=donation.donor_id,
-                title="🚚 Food Delivered!",
-                message=f"Your donation '{donation.food_name}' was successfully rescued and delivered!"
-            )
-            db.add(notif)
 
     db.commit()
     db.refresh(pickup)

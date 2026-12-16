@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Any, List
 from datetime import datetime
 from app.database import get_db
-from app.models import User, NGO, Donation, Pickup, Notification, Volunteer
+from app.models import User, NGO, Donation, Pickup, Volunteer
 from app.schemas import DonationOut, PickupOut
 from app.auth import get_current_user
 
@@ -108,16 +108,6 @@ def accept_donation(
     db.add(pickup)
     db.commit()
     db.refresh(pickup)
-
-    # Notify Donor
-    role_label = current_user.role.upper() if current_user.role else "USER"
-    notif = Notification(
-        user_id=donation.donor_id,
-        title="🎉 Food Claimed!",
-        message=f"{current_user.name} ({role_label}) claimed your donation '{donation.food_name}'."
-    )
-    db.add(notif)
-    db.commit()
 
     return pickup
 

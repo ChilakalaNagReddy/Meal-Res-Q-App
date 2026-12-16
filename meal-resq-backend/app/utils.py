@@ -37,13 +37,12 @@ from sqlalchemy.orm import Session
 
 def cleanup_expired_donations(db: Session):
     try:
-        from app.models import Donation, Pickup, FoodRequest
+        from app.models import Donation, Pickup
         cutoff = datetime.now() - timedelta(hours=24)
         expired_donations = db.query(Donation).filter(Donation.created_at < cutoff).all()
         if expired_donations:
             expired_ids = [d.id for d in expired_donations]
             db.query(Pickup).filter(Pickup.donation_id.in_(expired_ids)).delete(synchronize_session=False)
-            db.query(FoodRequest).filter(FoodRequest.donation_id.in_(expired_ids)).delete(synchronize_session=False)
             db.query(Donation).filter(Donation.id.in_(expired_ids)).delete(synchronize_session=False)
             db.commit()
     except Exception as e:

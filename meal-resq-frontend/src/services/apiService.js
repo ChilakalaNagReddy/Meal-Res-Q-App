@@ -1488,37 +1488,10 @@ export const apiService = {
     return grouped;
   },
 
-  // Notifications
+  // Notifications (local device storage)
   async getNotifications(user) {
     loadNotificationsFromStorage();
     if (!user) return [];
-
-    try {
-      const headers = await authHeaders(user.email, user.role);
-      const res = await fetchWithFallback('/api/v1/notifications', { headers });
-      if (res && res.ok) {
-        backendNotifsSynced = true;
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          if (data.length === 0) {
-            localNotificationsStore = [];
-          } else {
-            const remoteFormatted = data.map(n => ({
-              ...n,
-              created_at: formatExactDateAndTime(parseBackendDate(n.created_at)),
-              posted_at: formatExactDateAndTime(parseBackendDate(n.created_at)),
-              user_id: n.user_id,
-              target_user_id: n.user_id,
-            }));
-
-            const remoteIds = new Set(remoteFormatted.map(d => String(d.id)));
-            const extraLocal = localNotificationsStore.filter(d => !remoteIds.has(String(d.id)));
-            localNotificationsStore = [...remoteFormatted, ...extraLocal].filter(n => !deletedNotificationIdsSet.has(String(n.id)));
-          }
-          saveNotificationsToStorage();
-        }
-      }
-    } catch (e) {}
 
     const nonDeleted = localNotificationsStore.filter(n => !deletedNotificationIdsSet.has(String(n.id)));
     const role = (user.role || '').toLowerCase();
@@ -1546,10 +1519,6 @@ export const apiService = {
     deletedNotificationIdsSet.add(String(id));
     localNotificationsStore = localNotificationsStore.filter(n => String(n.id) !== String(id));
     saveNotificationsToStorage();
-    try {
-      const headers = await authHeaders(user?.email);
-      await fetchWithFallback(`/api/v1/notifications/${id}`, { method: 'DELETE', headers });
-    } catch (e) {}
     return { success: true };
   },
 
@@ -1557,10 +1526,6 @@ export const apiService = {
     localNotificationsStore.forEach(n => deletedNotificationIdsSet.add(String(n.id)));
     localNotificationsStore = [];
     saveNotificationsToStorage();
-    try {
-      const headers = await authHeaders(user?.email);
-      await fetchWithFallback('/api/v1/notifications/clear-all', { method: 'DELETE', headers });
-    } catch (e) {}
     return { success: true };
   },
 
@@ -1620,11 +1585,9 @@ export const apiService = {
 
 
   async markAllNotificationsRead() {
-    try {
-      const headers = await authHeaders();
-      const res = await fetchWithFallback('/api/v1/notifications/read-all', { method: 'PUT', headers });
-      if (res.ok) return await res.json();
-    } catch (e) {}
+    loadNotificationsFromStorage();
+    localNotificationsStore = (localNotificationsStore || []).map(n => ({ ...n, read: true }));
+    saveNotificationsToStorage();
     return { success: true };
   },
 

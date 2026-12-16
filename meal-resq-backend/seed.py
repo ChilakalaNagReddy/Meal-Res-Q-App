@@ -1,5 +1,5 @@
 from app.database import SessionLocal, engine, Base
-from app.models import User, NGO, Volunteer, Donation, Notification
+from app.models import User, NGO, Volunteer, Donation
 from app.auth import get_password_hash
 
 def seed_database():

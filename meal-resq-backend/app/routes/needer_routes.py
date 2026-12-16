@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Any, List
 from datetime import datetime
 from app.database import get_db
-from app.models import User, Donation, Pickup, FoodRequest, Notification
+from app.models import User, Donation, Pickup
 from app.schemas import DonationOut, PickupOut
 from app.auth import get_current_user
 
@@ -39,14 +39,6 @@ def reserve_food(
         status="claimed"
     )
     db.add(pickup)
-
-    # Notify donor
-    notif = Notification(
-        user_id=donation.donor_id,
-        title="🤝 Meal Reserved!",
-        message=f"{current_user.name} reserved your meal '{donation.food_name}'."
-    )
-    db.add(notif)
     db.commit()
     db.refresh(pickup)
     return pickup
