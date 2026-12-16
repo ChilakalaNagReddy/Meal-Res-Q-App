@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
-from datetime import datetime
+from datetime import datetime, timezone
 from app.database import Base
 
 class User(Base):
@@ -18,6 +18,13 @@ class User(Base):
     profile_image = Column(Text, nullable=True)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+    @property
+    def created_at_ms(self) -> float | None:
+        if not self.created_at:
+            return None
+        dt = self.created_at if self.created_at.tzinfo else self.created_at.replace(tzinfo=timezone.utc)
+        return dt.timestamp() * 1000.0
 
     donations = relationship("Donation", back_populates="donor")
     ngo_profile = relationship("NGO", back_populates="user", uselist=False)

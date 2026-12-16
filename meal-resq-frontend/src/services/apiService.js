@@ -113,6 +113,7 @@ let deletedNotificationIdsSet = new Set();
 let localChatStore = {};
 let localCommunityChatStore = [];
 let lastSeenCommunityTs = 0;
+let lastSeenCommunityByUser = {};
 let chatLoadedFromAsyncStorage = false;
 let donationsLoadedFromAsyncStorage = false;
 let notifsLoadedFromAsyncStorage = false;
@@ -130,11 +131,13 @@ function saveChatToStorage() {
       localStorage.setItem('meal_resq_chats_db', JSON.stringify(localChatStore));
       localStorage.setItem('meal_resq_community_chats_db', JSON.stringify(localCommunityChatStore));
       localStorage.setItem('meal_resq_comm_last_seen_ts', String(lastSeenCommunityTs || 0));
+      localStorage.setItem('meal_resq_comm_last_seen_map', JSON.stringify(lastSeenCommunityByUser || {}));
     }
     if (AsyncStorage) {
       AsyncStorage.setItem('meal_resq_chats_db', JSON.stringify(localChatStore)).catch(() => {});
       AsyncStorage.setItem('meal_resq_community_chats_db', JSON.stringify(localCommunityChatStore)).catch(() => {});
       AsyncStorage.setItem('meal_resq_comm_last_seen_ts', String(lastSeenCommunityTs || 0)).catch(() => {});
+      AsyncStorage.setItem('meal_resq_comm_last_seen_map', JSON.stringify(lastSeenCommunityByUser || {})).catch(() => {});
     }
   } catch (e) {}
 }
@@ -157,6 +160,11 @@ function loadChatFromStorage() {
         const n = Number(rawSeen);
         if (!isNaN(n) && n > lastSeenCommunityTs) lastSeenCommunityTs = n;
       }
+      const rawSeenMap = localStorage.getItem('meal_resq_comm_last_seen_map');
+      if (rawSeenMap) {
+        const parsedMap = JSON.parse(rawSeenMap);
+        if (parsedMap && typeof parsedMap === 'object') lastSeenCommunityByUser = parsedMap;
+      }
     } else if (AsyncStorage && !chatLoadedFromAsyncStorage && !backendChatsSynced) {
       chatLoadedFromAsyncStorage = true;
       ensureCleanLocalStorageReset().then(() => {
@@ -164,6 +172,14 @@ function loadChatFromStorage() {
         AsyncStorage.getItem('meal_resq_comm_last_seen_ts').then(rawSeen => {
           const n = Number(rawSeen);
           if (!isNaN(n) && n > lastSeenCommunityTs) lastSeenCommunityTs = n;
+        }).catch(() => {});
+        AsyncStorage.getItem('meal_resq_comm_last_seen_map').then(rawSeenMap => {
+          if (rawSeenMap) {
+            const parsedMap = JSON.parse(rawSeenMap);
+            if (parsedMap && typeof parsedMap === 'object') {
+              lastSeenCommunityByUser = { ...parsedMap, ...lastSeenCommunityByUser };
+            }
+          }
         }).catch(() => {});
         AsyncStorage.getItem('meal_resq_chats_db').then(raw => {
           if (raw && !backendChatsSynced) {
@@ -676,14 +692,62 @@ export const apiService = {
     return { count, latest };
   },
 
+  _getCommunityUserKey(user = null) {
+    const active = user || (authService && typeof authService.getStoredUserSync === 'function' ? authService.getStoredUserSync() : null);
+    const email = String(active?.email || '').trim().toLowerCase();
+    const role = String(active?.role || '').trim().toLowerCase();
+    return email ? `${email}|${role}` : '';
+  },
+
+  _getCommunityCutoffMs(user = null) {
+    const active = user || (authService && typeof authService.getStoredUserSync === 'function' ? authService.getStoredUserSync() : null);
+    if (!active) return 0;
+    if (typeof active.created_at_ms === 'number' && !isNaN(active.created_at_ms) && active.created_at_ms > 0) {
+      return active.created_at_ms;
+    }
+    if (authService && typeof authService.getUserCreatedAtMsSync === 'function') {
+      return authService.getUserCreatedAtMsSync(active.email, active.role) || 0;
+    }
+    return 0;
+  },
+
+  _isCommunityMsgFromUser(m, user = null) {
+    if (!m || !user) return false;
+    const uEmail = String(user.email || '').trim().toLowerCase();
+    const uRole = String(user.role || '').trim().toLowerCase();
+    const uName = String(user.name || '').trim().toLowerCase();
+    const sEmail = String(m.senderEmail || '').trim().toLowerCase();
+    const sRole = String(m.senderRole || '').trim().toLowerCase();
+    const sName = String(m.senderName || '').trim().toLowerCase();
+    if (uEmail && sEmail) return sEmail === uEmail && (!uRole || !sRole || sRole === uRole);
+    return !!(uName && sName === uName && (!uRole || !sRole || sRole === uRole));
+  },
+
+  _getUserLastSeenCommunityTs(user = null) {
+    const key = this._getCommunityUserKey(user);
+    if (key && typeof lastSeenCommunityByUser[key] === 'number') {
+      return lastSeenCommunityByUser[key];
+    }
+    return key ? 0 : lastSeenCommunityTs;
+  },
+
   markCommunityChatAsRead(user = null) {
     loadChatFromStorage();
-    const maxTs = (localCommunityChatStore || []).reduce((max, m) => {
+    const visibleMsgs = this.getCommunityChatMessages(user);
+    const maxTs = (visibleMsgs || []).reduce((max, m) => {
       const t = m?.timestamp || 0;
       return t > max ? t : max;
     }, 0);
     const nextTs = Math.max(Date.now(), maxTs);
-    if (nextTs > lastSeenCommunityTs) {
+    const key = this._getCommunityUserKey(user);
+    if (key) {
+      const prevTs = typeof lastSeenCommunityByUser[key] === 'number' ? lastSeenCommunityByUser[key] : 0;
+      if (nextTs > prevTs) {
+        lastSeenCommunityByUser[key] = nextTs;
+        saveChatToStorage();
+        notifyDonationChange();
+      }
+    } else if (nextTs > lastSeenCommunityTs) {
       lastSeenCommunityTs = nextTs;
       saveChatToStorage();
       notifyDonationChange();
@@ -692,15 +756,15 @@ export const apiService = {
 
   getUnreadCommunityChatSummary(user = null) {
     loadChatFromStorage();
-    const uName = (user?.name || '').trim().toLowerCase();
-    const uRole = (user?.role || '').trim().toLowerCase();
+    const active = user || (authService && typeof authService.getStoredUserSync === 'function' ? authService.getStoredUserSync() : null);
+    const cutoffMs = this._getCommunityCutoffMs(active);
+    const seenTs = this._getUserLastSeenCommunityTs(active);
     const unread = (localCommunityChatStore || []).filter(m => {
       if (!m || m.isVoice) return false;
       const ts = m.timestamp || 0;
-      if (ts <= lastSeenCommunityTs) return false;
-      const sName = (m.senderName || '').trim().toLowerCase();
-      const sRole = (m.senderRole || '').trim().toLowerCase();
-      if (uName && sName === uName && sRole === uRole) return false;
+      if (cutoffMs > 0 && ts < cutoffMs) return false;
+      if (ts <= seenTs) return false;
+      if (this._isCommunityMsgFromUser(m, active)) return false;
       return true;
     });
     return {
@@ -709,9 +773,16 @@ export const apiService = {
     };
   },
 
-  getCommunityChatMessages() {
+  getCommunityChatMessages(user = null) {
     loadChatFromStorage();
-    return localCommunityChatStore;
+    const active = user || (authService && typeof authService.getStoredUserSync === 'function' ? authService.getStoredUserSync() : null);
+    const cutoffMs = this._getCommunityCutoffMs(active);
+    if (!cutoffMs) return localCommunityChatStore;
+    return (localCommunityChatStore || []).filter(m => {
+      if (!m) return false;
+      if (this._isCommunityMsgFromUser(m, active)) return true;
+      return (m.timestamp || 0) >= cutoffMs;
+    });
   },
 
   sendCommunityChatMessage(userObj, textMsg, isVoice = false) {
@@ -828,9 +899,15 @@ export const apiService = {
 
   async syncChatsFromBackend() {
     try {
+      const token = await authService.getToken().catch(() => null);
+      const cutoffMs = this._getCommunityCutoffMs();
+      const commPath = cutoffMs > 0
+        ? `/api/v1/chat/community-messages?since_ms=${encodeURIComponent(String(cutoffMs))}`
+        : '/api/v1/chat/community-messages';
+      const reqHeaders = token ? { Authorization: `Bearer ${token}` } : undefined;
       const [donRes, commRes] = await Promise.all([
         fetchWithFallback('/api/v1/chat/donation-messages').catch(() => null),
-        fetchWithFallback('/api/v1/chat/community-messages').catch(() => null),
+        fetchWithFallback(commPath, reqHeaders ? { headers: reqHeaders } : {}).catch(() => null),
       ]);
 
       let nextChatStore = localChatStore;

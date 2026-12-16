@@ -1,12 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import Any, List, Optional
 import time
+import jwt
 from app.database import get_db
 from app.models import User, ChatMessage, DonationChatMessage, CommunityChatMessage
 from app.schemas import ChatMessageCreate, ChatMessageOut
-from app.auth import get_current_user
+from app.auth import get_current_user, SECRET_KEY, ALGORITHM
 
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
 
@@ -203,8 +204,33 @@ def mark_donation_messages_read(payload: MarkReadPayload, db: Any = Depends(get_
 
 
 @router.get("/community-messages")
-def get_community_messages(db: Any = Depends(get_db)):
-    rows = db.query(CommunityChatMessage).order_by(
+def get_community_messages(
+    request: Request,
+    since_ms: Optional[float] = None,
+    db: Any = Depends(get_db),
+):
+    effective_since_ms = since_ms
+    auth_header = request.headers.get("authorization") or ""
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header.split(" ", 1)[1].strip()
+        try:
+            payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+            email = (payload.get("sub") or "").strip().lower()
+            role = (payload.get("role") or "").strip().lower()
+            if email:
+                q_user = db.query(User).filter(User.email == email)
+                if role:
+                    q_user = q_user.filter(User.role == role)
+                user = q_user.first()
+                if user and user.created_at_ms:
+                    effective_since_ms = max(effective_since_ms or 0.0, user.created_at_ms)
+        except Exception:
+            pass
+
+    query = db.query(CommunityChatMessage)
+    if effective_since_ms is not None and effective_since_ms > 0:
+        query = query.filter(CommunityChatMessage.timestamp_ms >= effective_since_ms)
+    rows = query.order_by(
         CommunityChatMessage.timestamp_ms.asc(),
         CommunityChatMessage.id.asc(),
     ).all()

@@ -336,6 +336,24 @@ export const authService = {
     return memoryUser;
   },
 
+  getUserCreatedAtMsSync(email = null, role = null) {
+    const cleanEmail = String(email || memoryUser?.email || '').trim().toLowerCase();
+    const cleanRole = String(role || memoryUser?.role || '').trim().toLowerCase();
+    if (memoryUser && (!cleanEmail || (memoryUser.email || '').trim().toLowerCase() === cleanEmail) && (!cleanRole || (memoryUser.role || '').trim().toLowerCase() === cleanRole)) {
+      if (typeof memoryUser.created_at_ms === 'number' && !isNaN(memoryUser.created_at_ms)) {
+        return memoryUser.created_at_ms;
+      }
+    }
+    const pool = Array.isArray(registeredUsersList) ? registeredUsersList : [];
+    const match = pool.find(
+      u => u && (u.email || '').trim().toLowerCase() === cleanEmail && (!cleanRole || (u.role || '').trim().toLowerCase() === cleanRole)
+    );
+    if (match && typeof match.created_at_ms === 'number' && !isNaN(match.created_at_ms)) {
+      return match.created_at_ms;
+    }
+    return 0;
+  },
+
   getUserProfileImageSync(email = null, role = null, name = null) {
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanRole = String(role || '').trim().toLowerCase();
@@ -491,6 +509,7 @@ export const authService = {
       const data = await response.json();
       if (response.ok) {
         memoryToken = data.access_token;
+        const resolvedCreatedAtMs = typeof data.created_at_ms === 'number' ? data.created_at_ms : (this.getUserCreatedAtMsSync(data.email, data.role) || null);
         memoryUser = {
           id: data.user_id,
           name: data.name,
@@ -500,6 +519,8 @@ export const authService = {
           phone: data.phone || '+91 9876543210',
           address: data.address || 'Bavani Homes',
           profile_image: data.profile_image || null,
+          created_at: data.created_at || null,
+          created_at_ms: resolvedCreatedAtMs,
         };
 
         await this.updateStoredUser(memoryUser);
@@ -616,6 +637,9 @@ export const authService = {
       const data = await response.json();
       if (response.ok) {
         memoryToken = data.access_token;
+        const resolvedGoogleCreatedAtMs = typeof data.created_at_ms === 'number'
+          ? data.created_at_ms
+          : (data.is_first_time ? Date.now() : (this.getUserCreatedAtMsSync(data.email, data.role) || null));
         memoryUser = {
           id: data.user_id,
           name: data.name,
@@ -625,6 +649,8 @@ export const authService = {
           phone: data.phone || '+91 9876543210',
           address: data.address || 'Bavani Homes',
           profile_image: data.profile_image || null,
+          created_at: data.created_at || null,
+          created_at_ms: resolvedGoogleCreatedAtMs,
         };
 
         await this.updateStoredUser(memoryUser);
@@ -689,6 +715,7 @@ export const authService = {
 
       const data = await response.json();
       if (response.ok) {
+        const createdAtMs = typeof data.created_at_ms === 'number' ? data.created_at_ms : Date.now();
         const newAccount = {
           id: data.id,
           name: data.name,
@@ -698,9 +725,11 @@ export const authService = {
           role: data.role,
           phone: data.phone,
           address: data.address,
+          created_at: data.created_at || new Date(createdAtMs).toISOString(),
+          created_at_ms: createdAtMs,
         };
         await saveRegisteredUser(newAccount);
-        return { success: true, user: data };
+        return { success: true, user: { ...data, created_at_ms: createdAtMs } };
       } else {
         return {
           success: false,
@@ -712,6 +741,7 @@ export const authService = {
     }
 
     // Local save ONLY as offline fallback if server unreachable
+    const offlineCreatedAtMs = Date.now();
     const newAccount = {
       name,
       username,
@@ -720,6 +750,8 @@ export const authService = {
       role,
       phone,
       address,
+      created_at: new Date(offlineCreatedAtMs).toISOString(),
+      created_at_ms: offlineCreatedAtMs,
     };
     await saveRegisteredUser(newAccount);
 

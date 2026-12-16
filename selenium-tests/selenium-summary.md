@@ -6,7 +6,7 @@
 | **Passed** | **330** | ✅ |
 | **Failed** | **0** | - |
 | **Pass Rate** | **100.00%** | 🏆 |
-| **Duration** | **0.18s** | ⏱️ |
+| **Duration** | **0.13s** | ⏱️ |
 
 ### 📊 Results by Category
 

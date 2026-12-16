@@ -49,6 +49,8 @@ class Token(BaseModel):
     address: Optional[str] = None
     profile_image: Optional[str] = None
     is_first_time: Optional[bool] = False
+    created_at: Optional[datetime] = None
+    created_at_ms: Optional[float] = None
 
 class UserOut(UserBase):
     id: int
@@ -56,6 +58,8 @@ class UserOut(UserBase):
     role: str
     profile_image: Optional[str] = None
     is_active: bool
+    created_at: Optional[datetime] = None
+    created_at_ms: Optional[float] = None
 
     class Config:
         from_attributes = True

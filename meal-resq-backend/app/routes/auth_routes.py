@@ -43,7 +43,9 @@ def sync_all_users(db: Any = Depends(get_db)):
             "role": u.role,
             "phone": u.phone or "",
             "address": u.address or "",
-            "profile_image": u.profile_image or None
+            "profile_image": u.profile_image or None,
+            "created_at": u.created_at.isoformat() if u.created_at else None,
+            "created_at_ms": u.created_at_ms,
         })
     return res
 
@@ -201,7 +203,9 @@ def login(credentials: UserLogin, db: Any = Depends(get_db)):
         "role": user.role,
         "phone": user.phone,
         "address": user.address,
-        "profile_image": user.profile_image
+        "profile_image": user.profile_image,
+        "created_at": user.created_at,
+        "created_at_ms": user.created_at_ms,
     }
 
 @router.post("/google", response_model=Token)
@@ -259,7 +263,9 @@ def google_auth(payload: GoogleAuthPayload, db: Any = Depends(get_db)):
         "role": user.role,
         "phone": user.phone,
         "address": user.address,
-        "is_first_time": is_first_time
+        "is_first_time": is_first_time,
+        "created_at": user.created_at,
+        "created_at_ms": user.created_at_ms,
     }
 
 @router.put("/profile", response_model=UserOut)

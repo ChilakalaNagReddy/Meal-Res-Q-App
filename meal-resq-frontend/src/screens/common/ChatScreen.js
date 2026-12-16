@@ -42,11 +42,11 @@ export function ChatScreen({ navigation, user, onLogout }) {
       if (focusUnsub) focusUnsub();
       if (interval) clearInterval(interval);
     };
-  }, [navigation, user?.email, user?.name]);
+  }, [navigation, user?.email, user?.role, user?.name, user?.created_at_ms]);
 
 
   const fetchCommunityMessages = () => {
-    const commMsgs = apiService.getCommunityChatMessages().filter(m => m && !m.isVoice);
+    const commMsgs = apiService.getCommunityChatMessages(user).filter(m => m && !m.isVoice);
     setMessages([...commMsgs]);
     setTimeout(() => {
       scrollRef.current?.scrollToEnd({ animated: true });
