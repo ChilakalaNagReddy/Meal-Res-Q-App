@@ -1,5 +1,5 @@
 from app.database import SessionLocal, engine, Base
-from app.models import User, NGO, Volunteer, Donation
+from app.models import User, Donor, NGO, Volunteer, Donation
 from app.auth import get_password_hash
 
 def seed_database():
@@ -24,6 +24,16 @@ def seed_database():
             is_active=True
         )
         db.add(donor)
+        db.commit()
+        db.refresh(donor)
+        db.add(Donor(
+            user_id=donor.id,
+            donor_name=donor.name,
+            contact_email=donor.email,
+            phone=donor.phone,
+            address=donor.address,
+            verified=True,
+        ))
 
         # 2. Create NGO
         ngo_user = User(

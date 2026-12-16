@@ -36,6 +36,11 @@ try:
             "DROP TABLE IF EXISTS food_requests",
         ]:
             conn.execute(text(drop_sql))
+        conn.execute(text(
+            "INSERT INTO donors (user_id, donor_name, contact_email, phone, address, verified) "
+            "SELECT id, name, email, phone, address, 1 FROM users "
+            "WHERE lower(role) = 'donor' AND id NOT IN (SELECT user_id FROM donors WHERE user_id IS NOT NULL)"
+        ))
 except Exception as e:
     print(f"Users index migration note: {e}")
 

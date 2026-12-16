@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import User, NGO, Volunteer
+from app.models import User, Donor, NGO, Volunteer
 from app.schemas import (
     UserCreate, UserOut, UserLogin, Token, VerifyPasswordPayload,
     GoogleAuthPayload, UserUpdate
@@ -127,7 +127,18 @@ def register(user_data: UserCreate, db: Any = Depends(get_db)):
     db.commit()
     db.refresh(user)
 
-    if user.role == "ngo":
+    if user.role == "donor":
+        donor = Donor(
+            user_id=user.id,
+            donor_name=user.name,
+            contact_email=user.email,
+            phone=user.phone,
+            address=user.address,
+            verified=True,
+        )
+        db.add(donor)
+        db.commit()
+    elif user.role == "ngo":
         ngo = NGO(user_id=user.id, ngo_name=user.name, contact_email=user.email, verified=True)
         db.add(ngo)
         db.commit()
@@ -240,7 +251,18 @@ def google_auth(payload: GoogleAuthPayload, db: Any = Depends(get_db)):
         db.commit()
         db.refresh(user)
 
-        if user.role == "ngo":
+        if user.role == "donor":
+            donor = Donor(
+                user_id=user.id,
+                donor_name=user.name,
+                contact_email=user.email,
+                phone=user.phone,
+                address=user.address,
+                verified=True,
+            )
+            db.add(donor)
+            db.commit()
+        elif user.role == "ngo":
             ngo = NGO(user_id=user.id, ngo_name=user.name, contact_email=user.email, verified=True)
             db.add(ngo)
             db.commit()

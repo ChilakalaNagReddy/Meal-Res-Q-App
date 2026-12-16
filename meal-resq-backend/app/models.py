@@ -27,8 +27,22 @@ class User(Base):
         return dt.timestamp() * 1000.0
 
     donations = relationship("Donation", back_populates="donor")
+    donor_profile = relationship("Donor", back_populates="user", uselist=False)
     ngo_profile = relationship("NGO", back_populates="user", uselist=False)
     volunteer_profile = relationship("Volunteer", back_populates="user", uselist=False)
+
+class Donor(Base):
+    __tablename__ = "donors"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True)
+    donor_name = Column(String(100), nullable=False)
+    contact_email = Column(String(100), nullable=False)
+    phone = Column(String(20), nullable=True)
+    address = Column(Text, nullable=True)
+    verified = Column(Boolean, default=True)
+
+    user = relationship("User", back_populates="donor_profile")
 
 class NGO(Base):
     __tablename__ = "ngos"
